@@ -214,7 +214,11 @@ def processes_mentioning(text: str) -> list[str]:
 
 @pytest.fixture
 def background(tmp_path):
-    """Start launchers in their own sessions, with stderr in a file; teardown stops any still running."""
+    """Start launchers in their own sessions, with stderr in a file; teardown stops any still running.
+
+    A shell starts a background job (`pytest ... &`) with SIGINT ignored, and bash cannot trap a signal it inherits as
+    ignored, so each launcher starts with the default SIGINT, as it would from a terminal.
+    """
     started: list[tuple[subprocess.Popen, object]] = []
 
     def start(env: dict[str, str], script: Path, cwd: Path | None = None, name: str = "launcher") -> subprocess.Popen:
@@ -223,6 +227,7 @@ def background(tmp_path):
         proc = subprocess.Popen(
             [str(script)], cwd=cwd or script.parents[1], env=env, stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=err, start_new_session=True,
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
         )
         proc.err_path = err_path
         started.append((proc, err))
